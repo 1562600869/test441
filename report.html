@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>代码重复检测报告</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+        header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .stat-card .number {
+            font-size: 36px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-card .label {
+            color: #666;
+            margin-top: 5px;
+        }
+        .group {
+            background: white;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .group-header {
+            background: #f8f9fa;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e9ecef;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .group-header:hover {
+            background: #e9ecef;
+        }
+        .group-title {
+            font-weight: 600;
+            color: #333;
+        }
+        .group-meta {
+            font-size: 14px;
+            color: #666;
+        }
+        .group-meta span {
+            margin-left: 15px;
+            padding: 3px 10px;
+            background: #e7f3ff;
+            color: #0066cc;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .group-content {
+            padding: 20px;
+            display: none;
+        }
+        .group-content.open {
+            display: block;
+        }
+        .occurrences {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 1000px) {
+            .occurrences {
+                grid-template-columns: 1fr;
+            }
+        }
+        .occurrence {
+            background: #fafafa;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .occurrence-header {
+            background: #fff3cd;
+            padding: 10px 15px;
+            font-size: 13px;
+            color: #856404;
+            font-family: 'Monaco', 'Menlo', monospace;
+            border-bottom: 1px solid #ffeeba;
+            word-break: break-all;
+        }
+        .code-block {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .code-line {
+            display: flex;
+            padding: 0;
+            margin: 0;
+        }
+        .line-number {
+            background: #f5f5f5;
+            color: #999;
+            padding: 2px 10px;
+            text-align: right;
+            min-width: 50px;
+            user-select: none;
+            border-right: 1px solid #e0e0e0;
+        }
+        .line-content {
+            padding: 2px 15px;
+            flex: 1;
+            white-space: pre;
+        }
+        .code-line.duplicate .line-content {
+            background: rgba(255, 193, 7, 0.2);
+        }
+        .toggle-icon {
+            transition: transform 0.3s;
+        }
+        .toggle-icon.open {
+            transform: rotate(90deg);
+        }
+        .nav {
+            position: sticky;
+            top: 0;
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+        .nav button {
+            padding: 8px 16px;
+            margin-right: 10px;
+            border: none;
+            background: #667eea;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .nav button:hover {
+            background: #5568d3;
+        }
+        pre {
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 代码重复检测报告</h1>
+            <p>共检测到 5 组重复代码，10 处出现</p>
+        </header>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="number">5</div>
+                <div class="label">重复组数量</div>
+            </div>
+            <div class="stat-card">
+                <div class="number">10</div>
+                <div class="label">重复出现次数</div>
+            </div>
+            <div class="stat-card">
+                <div class="number">110</div>
+                <div class="label">涉及重复行数</div>
+            </div>
+            <div class="stat-card">
+                <div class="number">4</div>
+                <div class="label">涉及文件数</div>
+            </div>
+        </div>
+
+        <div class="nav">
+            <button onclick="toggleAll(true)">展开全部</button>
+            <button onclick="toggleAll(false)">收起全部</button>
+        </div>
+
+        
+        <div class="group">
+            <div class="group-header" onclick="toggleGroup( 0 )">
+                <div class="group-title">
+                    <span class="toggle-icon" id="toggle-0">▶</span>
+                    重复组 #0
+                </div>
+                <div class="group-meta">
+                    <span>12 行</span>
+                    <span>49 个 token</span>
+                    <span>2 处出现</span>
+                </div>
+            </div>
+            <div class="group-content" id="content-0">
+                <div class="occurrences">
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/file1.go:1-12
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">1</span>
+                                <span class="line-content">package main</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">2</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">3</span>
+                                <span class="line-content">import &amp;quot;fmt&amp;quot;</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">4</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">5</span>
+                                <span class="line-content">func calculateSum(a, b int) int {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">	result := 0</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">	for i := 0; i &amp;lt; 10; i&#43;&#43; {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">		result &#43;= a &#43; b</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">		fmt.Println(&amp;quot;Current result:&amp;quot;, result)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content">		if result &amp;gt; 100 {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">			break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">12</span>
+                                <span class="line-content">		}</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/file2.go:1-12
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">1</span>
+                                <span class="line-content">package main</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">2</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">3</span>
+                                <span class="line-content">import &amp;quot;fmt&amp;quot;</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">4</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">5</span>
+                                <span class="line-content">func computeTotal(x, y int) int {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">	total := 0</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">	for i := 0; i &amp;lt; 10; i&#43;&#43; {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">		total &#43;= x &#43; y</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">		fmt.Println(&amp;quot;Current total:&amp;quot;, total)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content">		if total &amp;gt; 100 {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">			break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">12</span>
+                                <span class="line-content">		}</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+        
+        <div class="group">
+            <div class="group-header" onclick="toggleGroup( 1 )">
+                <div class="group-title">
+                    <span class="toggle-icon" id="toggle-1">▶</span>
+                    重复组 #1
+                </div>
+                <div class="group-meta">
+                    <span>11 行</span>
+                    <span>50 个 token</span>
+                    <span>2 处出现</span>
+                </div>
+            </div>
+            <div class="group-content" id="content-1">
+                <div class="occurrences">
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/helpers.py:1-11
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">1</span>
+                                <span class="line-content">def transform_elements(elements):</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">2</span>
+                                <span class="line-content">    output = []</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">3</span>
+                                <span class="line-content">    for elem in elements:</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">4</span>
+                                <span class="line-content">        transformed = elem * 2</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">5</span>
+                                <span class="line-content">        output.append(transformed)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">        print(f&amp;quot;Transformed: {transformed}&amp;quot;)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">        if len(output) &amp;gt; 10:</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">            break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">    return output</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">def sanitize_values(values, min_val):</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/utils.py:1-11
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">1</span>
+                                <span class="line-content">def process_items(items):</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">2</span>
+                                <span class="line-content">    result = []</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">3</span>
+                                <span class="line-content">    for item in items:</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">4</span>
+                                <span class="line-content">        processed = item * 2</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">5</span>
+                                <span class="line-content">        result.append(processed)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">        print(f&amp;quot;Processed: {processed}&amp;quot;)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">        if len(result) &amp;gt; 10:</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">            break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">    return result</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">def filter_data(data, threshold):</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+        
+        <div class="group">
+            <div class="group-header" onclick="toggleGroup( 2 )">
+                <div class="group-title">
+                    <span class="toggle-icon" id="toggle-2">▶</span>
+                    重复组 #2
+                </div>
+                <div class="group-meta">
+                    <span>11 行</span>
+                    <span>48 个 token</span>
+                    <span>2 处出现</span>
+                </div>
+            </div>
+            <div class="group-content" id="content-2">
+                <div class="occurrences">
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/helpers.py:2-12
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">2</span>
+                                <span class="line-content">    output = []</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">3</span>
+                                <span class="line-content">    for elem in elements:</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">4</span>
+                                <span class="line-content">        transformed = elem * 2</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">5</span>
+                                <span class="line-content">        output.append(transformed)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">        print(f&amp;quot;Transformed: {transformed}&amp;quot;)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">        if len(output) &amp;gt; 10:</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">            break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">    return output</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">def sanitize_values(values, min_val):</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">12</span>
+                                <span class="line-content">    clean = []</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/utils.py:2-12
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">2</span>
+                                <span class="line-content">    result = []</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">3</span>
+                                <span class="line-content">    for item in items:</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">4</span>
+                                <span class="line-content">        processed = item * 2</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">5</span>
+                                <span class="line-content">        result.append(processed)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">        print(f&amp;quot;Processed: {processed}&amp;quot;)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">        if len(result) &amp;gt; 10:</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">            break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">    return result</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">def filter_data(data, threshold):</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">12</span>
+                                <span class="line-content">    filtered = []</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+        
+        <div class="group">
+            <div class="group-header" onclick="toggleGroup( 3 )">
+                <div class="group-title">
+                    <span class="toggle-icon" id="toggle-3">▶</span>
+                    重复组 #3
+                </div>
+                <div class="group-meta">
+                    <span>11 行</span>
+                    <span>48 个 token</span>
+                    <span>2 处出现</span>
+                </div>
+            </div>
+            <div class="group-content" id="content-3">
+                <div class="occurrences">
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/file1.go:3-13
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">3</span>
+                                <span class="line-content">import &amp;quot;fmt&amp;quot;</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">4</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">5</span>
+                                <span class="line-content">func calculateSum(a, b int) int {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">	result := 0</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">	for i := 0; i &amp;lt; 10; i&#43;&#43; {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">		result &#43;= a &#43; b</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">		fmt.Println(&amp;quot;Current result:&amp;quot;, result)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content">		if result &amp;gt; 100 {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">			break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">12</span>
+                                <span class="line-content">		}</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">13</span>
+                                <span class="line-content">	}</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/file2.go:3-13
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">3</span>
+                                <span class="line-content">import &amp;quot;fmt&amp;quot;</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">4</span>
+                                <span class="line-content"></span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">5</span>
+                                <span class="line-content">func computeTotal(x, y int) int {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">	total := 0</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">	for i := 0; i &amp;lt; 10; i&#43;&#43; {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">		total &#43;= x &#43; y</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">		fmt.Println(&amp;quot;Current total:&amp;quot;, total)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content">		if total &amp;gt; 100 {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">			break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">12</span>
+                                <span class="line-content">		}</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">13</span>
+                                <span class="line-content">	}</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+        
+        <div class="group">
+            <div class="group-header" onclick="toggleGroup( 4 )">
+                <div class="group-title">
+                    <span class="toggle-icon" id="toggle-4">▶</span>
+                    重复组 #4
+                </div>
+                <div class="group-meta">
+                    <span>10 行</span>
+                    <span>39 个 token</span>
+                    <span>2 处出现</span>
+                </div>
+            </div>
+            <div class="group-content" id="content-4">
+                <div class="occurrences">
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/file1.go:6-15
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">	result := 0</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">	for i := 0; i &amp;lt; 10; i&#43;&#43; {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">		result &#43;= a &#43; b</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">		fmt.Println(&amp;quot;Current result:&amp;quot;, result)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content">		if result &amp;gt; 100 {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">			break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">12</span>
+                                <span class="line-content">		}</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">13</span>
+                                <span class="line-content">	}</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">14</span>
+                                <span class="line-content">	return result</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">15</span>
+                                <span class="line-content">}</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                    <div class="occurrence">
+                        <div class="occurrence-header">
+                            📄 /Users/wangzhengnan/work/project/zqzl/test441/testproject/file2.go:6-15
+                        </div>
+                        <div class="code-block">
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">6</span>
+                                <span class="line-content">	total := 0</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">7</span>
+                                <span class="line-content">	for i := 0; i &amp;lt; 10; i&#43;&#43; {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">8</span>
+                                <span class="line-content">		total &#43;= x &#43; y</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">9</span>
+                                <span class="line-content">		fmt.Println(&amp;quot;Current total:&amp;quot;, total)</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">10</span>
+                                <span class="line-content">		if total &amp;gt; 100 {</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">11</span>
+                                <span class="line-content">			break</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">12</span>
+                                <span class="line-content">		}</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">13</span>
+                                <span class="line-content">	}</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">14</span>
+                                <span class="line-content">	return total</span>
+                            </div>
+                            
+                            <div class="code-line duplicate">
+                                <span class="line-number">15</span>
+                                <span class="line-content">}</span>
+                            </div>
+                            
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+        
+    </div>
+
+    <script>
+        function toggleGroup(idx) {
+            const content = document.getElementById('content-' + idx);
+            const toggle = document.getElementById('toggle-' + idx);
+            content.classList.toggle('open');
+            toggle.classList.toggle('open');
+        }
+
+        function toggleAll(open) {
+            const contents = document.querySelectorAll('.group-content');
+            const toggles = document.querySelectorAll('.toggle-icon');
+            contents.forEach(c => {
+                if (open) c.classList.add('open');
+                else c.classList.remove('open');
+            });
+            toggles.forEach(t => {
+                if (open) t.classList.add('open');
+                else t.classList.remove('open');
+            });
+        }
+    </script>
+</body>
+</html>
